@@ -1,0 +1,46 @@
+# ─────────────────────────────────────────────────────────────────
+#  Dockerfile — Meeting Bot for Hugging Face Spaces
+#  HF Spaces requires port 7860
+# ─────────────────────────────────────────────────────────────────
+
+# Microsoft Playwright base image — Chromium already installed
+FROM mcr.microsoft.com/playwright/python:v1.40.0-jammy
+
+# HF Spaces runs as non-root user — create app dir
+WORKDIR /app
+
+# System dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    xvfb \
+    pulseaudio \
+    alsa-utils \
+    libnss3 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libcups2 \
+    libdrm2 \
+    libxkbcommon0 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxrandr2 \
+    libgbm1 \
+    libasound2 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Python packages
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install Chromium browser
+RUN playwright install chromium
+RUN playwright install-deps chromium
+
+# Copy all project files
+COPY . .
+
+# Hugging Face Spaces MUST use port 7860
+ENV PORT=7860
+EXPOSE 7860
+
+CMD ["python", "app.py"]
