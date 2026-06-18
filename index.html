@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Meeting Bot</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#080f1e;--surface:#0f1929;--card:#141f30;
+  --border:rgba(255,255,255,0.07);--accent:#6366f1;
+  --accent-dim:rgba(99,102,241,0.12);--accent-glow:rgba(99,102,241,0.25);
+  --text:#e2e8f0;--muted:#4b5a72;--muted2:#64748b;
+  --success:#22c55e;--warning:#f59e0b;--danger:#ef4444;--r:14px;
+}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh;padding:24px 16px 60px;}
+h1{font-size:clamp(20px,4vw,32px);font-weight:900;letter-spacing:-1px;}
+h2{font-size:16px;font-weight:800;}
+
+/* layout */
+.wrap{max-width:860px;margin:0 auto;}
+
+/* header */
+.hdr{text-align:center;margin-bottom:36px;}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--accent-dim);border:1px solid rgba(99,102,241,0.3);border-radius:40px;padding:5px 16px;margin-bottom:14px;}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite;}
+.badge span{font-size:11px;font-weight:700;color:#a5b4fc;letter-spacing:1.2px;}
+.hdr p{color:var(--muted2);font-size:14px;margin-top:6px;}
+
+/* tabs */
+.tabs{display:flex;gap:8px;margin-bottom:20px;}
+.tab{flex:1;padding:12px;border-radius:10px;border:1.5px solid var(--border);background:rgba(255,255,255,0.02);color:var(--muted2);font-size:14px;font-weight:600;cursor:pointer;text-align:center;transition:all .2s;}
+.tab.active{background:var(--accent-dim);border-color:rgba(99,102,241,0.4);color:#a5b4fc;}
+
+/* card */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:24px;margin-bottom:14px;}
+
+/* form */
+.flabel{display:block;font-size:11px;font-weight:700;color:var(--muted2);letter-spacing:1.1px;text-transform:uppercase;margin-bottom:7px;}
+.irow{position:relative;margin-bottom:18px;}
+input[type=text],input[type=url],select{width:100%;padding:13px 15px;background:rgba(255,255,255,0.05);border:1.5px solid rgba(255,255,255,0.09);border-radius:10px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s;}
+input:focus{border-color:rgba(99,102,241,0.5);}
+select option{background:#1e293b;}
+.pbadge{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.3);color:#a5b4fc;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;pointer-events:none;}
+
+/* presets */
+.presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px;}
+.preset{padding:6px 13px;border-radius:20px;border:1.5px solid var(--border);background:rgba(255,255,255,0.03);color:var(--muted2);font-size:12px;cursor:pointer;transition:all .15s;}
+.preset.on{background:var(--accent-dim);border-color:rgba(99,102,241,0.5);color:#a5b4fc;font-weight:700;}
+
+/* bot preview */
+.bprev{display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-top:9px;}
+.bavatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#818cf8);display:flex;align-items:center;justify-content:center;font-size:14px;}
+.bname{font-size:13px;font-weight:700;color:#c7d2fe;}
+.bsub{font-size:11px;color:var(--muted);}
+.lpill{font-size:10px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.2);color:#4ade80;padding:2px 7px;border-radius:10px;margin-left:4px;}
+
+/* buttons */
+.btn{width:100%;padding:15px;border:none;border-radius:12px;font-size:15px;font-weight:800;cursor:pointer;transition:opacity .2s,transform .1s;letter-spacing:.3px;}
+.btn:active{transform:scale(.98);}
+.btn-primary{background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff;box-shadow:0 4px 20px var(--accent-glow);}
+.btn-test{background:linear-gradient(135deg,#0ea5e9,#38bdf8);color:#fff;box-shadow:0 4px 20px rgba(14,165,233,.3);}
+.btn:disabled{background:rgba(255,255,255,0.05);color:#1e293b;box-shadow:none;cursor:not-allowed;}
+.btn-sm{padding:8px 16px;border-radius:9px;font-size:13px;font-weight:600;border:1px solid;cursor:pointer;width:auto;}
+.btn-stop{background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.3);color:#f87171;}
+.btn-back{background:rgba(255,255,255,0.05);border-color:var(--border);color:var(--muted2);}
+
+/* progress */
+.pgwrap{background:rgba(255,255,255,0.05);border-radius:4px;height:4px;margin-bottom:18px;overflow:hidden;}
+.pgbar{height:100%;background:linear-gradient(90deg,#6366f1,#818cf8);transition:width .5s ease;border-radius:4px;}
+
+/* steps */
+.step{display:flex;align-items:center;gap:13px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+.step:last-child{border:none;}
+.sicon{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;transition:all .3s;background:rgba(255,255,255,0.04);border:2px solid rgba(255,255,255,0.08);color:var(--muted);}
+.sicon.done{background:rgba(34,197,94,0.15);border-color:var(--success);color:var(--success);}
+.sicon.active{background:var(--accent-dim);border-color:var(--accent);color:#a5b4fc;animation:spin 1.2s linear infinite;}
+.slabel{font-size:13px;transition:color .3s;color:var(--muted);}
+.slabel.done{color:var(--success);font-weight:600;}
+.slabel.active{color:#a5b4fc;font-weight:600;}
+.stag{margin-left:auto;font-size:11px;}
+.stag.done{color:var(--success);}
+.stag.active{color:var(--accent);}
+
+/* logs */
+.logbox{background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.05);border-radius:9px;padding:12px;max-height:150px;overflow-y:auto;margin-top:14px;}
+.logline{font-size:11.5px;color:var(--muted2);margin-bottom:3px;font-family:monospace;}
+.logtime{color:var(--muted);margin-right:7px;}
+.logline.new{color:#c7d2fe;}
+
+/* screenshots */
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+.shot-wrap{border-radius:10px;overflow:hidden;border:1px solid var(--border);position:relative;}
+.shot-wrap img{width:100%;display:block;}
+.shot-label{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.7);font-size:11px;color:#94a3b8;padding:5px 8px;text-align:center;}
+
+/* result badges */
+.result-badge{display:inline-flex;align-items:center;gap:8px;padding:12px 18px;border-radius:10px;font-size:14px;font-weight:700;margin-bottom:14px;}
+.result-badge.success{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.25);color:var(--success);}
+.result-badge.partial{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);color:var(--warning);}
+.result-badge.failed{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);color:var(--danger);}
+
+/* transcript */
+.tbox{max-height:260px;overflow-y:auto;}
+.tline{display:flex;gap:11px;margin-bottom:13px;animation:fadein .35s ease;}
+.tavatar{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;}
+.tname{font-size:12px;font-weight:700;color:#94a3b8;}
+.ttime{font-size:10px;color:var(--muted);margin-left:6px;}
+.ttext{font-size:13px;color:#64748b;line-height:1.55;margin-top:3px;}
+
+/* analysis */
+.sum-card{background:var(--accent-dim);border:1px solid rgba(99,102,241,0.2);border-radius:12px;padding:16px 20px;margin-bottom:12px;}
+.sec-label{font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:12px;}
+.tcard{background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:11px;padding:14px;}
+.tname2{font-size:13px;font-weight:800;margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid rgba(255,255,255,0.06);}
+.sub{font-size:12px;color:var(--muted2);padding:3px 0 3px 12px;position:relative;line-height:1.4;}
+.sub::before{content:"›";position:absolute;left:0;color:var(--accent);font-weight:700;}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.ditem{font-size:12.5px;color:#94a3b8;margin-bottom:7px;padding-left:11px;border-left:2px solid rgba(245,158,11,0.4);line-height:1.5;}
+.acard{background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.12);border-radius:8px;padding:9px 12px;margin-bottom:7px;}
+.atask{font-size:13px;color:#d1fae5;font-weight:700;line-height:1.4;}
+.ameta{font-size:11px;color:var(--muted);margin-top:3px;}
+
+/* features */
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px;}
+.feat{background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:11px;padding:13px 10px;text-align:center;}
+.feat-i{font-size:18px;margin-bottom:5px;}
+.feat-n{font-size:12px;font-weight:700;color:#94a3b8;}
+.feat-s{font-size:10px;color:var(--muted);margin-top:2px;}
+
+/* bot chip */
+.chip-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px;}
+.botchip{display:flex;align-items:center;gap:11px;background:var(--accent-dim);border:1px solid rgba(99,102,241,0.22);border-radius:40px;padding:7px 15px 7px 8px;}
+.bcavatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#818cf8);display:flex;align-items:center;justify-content:center;font-size:13px;}
+.bcname{font-size:13px;font-weight:700;color:#a5b4fc;}
+.bcurl{font-size:10px;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* misc */
+.hidden{display:none!important;}
+.err-box{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:13px 15px;color:#f87171;font-size:13px;margin-bottom:12px;}
+.hrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:4px;}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.twocol,.shots{grid-template-columns:1fr}.feats{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="badge"><span class="dot"></span><span>MEETING INTELLIGENCE BOT</span></div>
+    <h1>🤖 Meeting Bot <span style="color:var(--accent)">Dashboard</span></h1>
+    <p>Paste a meeting link — bot joins, records &amp; extracts insights with Gemini AI (Free)</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" id="tab-test" onclick="switchTab('test')">🧪 Test Join</div>
+    <div class="tab" id="tab-full" onclick="switchTab('full')">🚀 Full Recording</div>
+  </div>
+
+  <!-- ════════════ TEST TAB ════════════ -->
+  <div id="view-test">
+
+    <!-- Setup -->
+    <div id="test-setup" class="card">
+      <p style="font-size:13px;color:var(--muted2);margin-bottom:18px;padding:10px 14px;background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.2);border-radius:9px;">
+        🧪 <strong style="color:#38bdf8">Quick Test</strong> — launches a real browser, opens your meeting link, takes a screenshot &amp; proves the bot can join.
+      </p>
+
+      <label class="flabel">Meeting Link</label>
+      <div class="irow">
+        <input id="t-url" type="url" placeholder="https://meet.google.com/abc-xyz-123" oninput="detect('t-url','t-pbadge')"/>
+        <span id="t-pbadge" class="pbadge hidden"></span>
+      </div>
+
+      <label class="flabel">Bot Name</label>
+      <div class="presets" id="t-presets">
+        <div class="preset on" onclick="setPreset(this,'t-name','t-prev','Test Bot')">Test Bot</div>
+        <div class="preset" onclick="setPreset(this,'t-name','t-prev','Note Taker')">Note Taker</div>
+        <div class="preset" onclick="setPreset(this,'t-name','t-prev','Meeting AI')">Meeting AI</div>
+        <div class="preset" onclick="customPreset('t-presets','t-name','t-prev')">✏️ Custom</div>
+      </div>
+      <div class="irow"><input id="t-name" type="text" value="Test Bot" placeholder="Bot name…" oninput="updatePrev('t-name','t-prev')"/></div>
+      <div class="bprev">
+        <div class="bavatar">🤖</div>
+        <div><div class="bname" id="t-prev">Test Bot</div><div class="bsub">will appear in participant list <span class="lpill">● joining</span></div></div>
+      </div>
+
+      <button class="btn btn-test" style="margin-top:16px" onclick="runTest()">🧪 Test — Can Bot Join?</button>
+    </div>
+
+    <!-- Active test -->
+    <div id="test-active" class="hidden">
+      <div class="card">
+        <div class="chip-row">
+          <div class="botchip">
+            <div class="bcavatar">🤖</div>
+            <div><div class="bcname" id="t-chip-name">—</div><div class="bcurl" id="t-chip-url">—</div></div>
+          </div>
+          <button class="btn-sm btn-back" onclick="resetTest()">← Back</button>
+        </div>
+        <div class="pgwrap"><div class="pgbar" id="t-pgbar" style="width:0%"></div></div>
+        <div id="t-steps">
+          <div class="step"><div class="sicon" id="t-i0"></div><span class="slabel" id="t-l0">Launching Chromium browser</span><span class="stag" id="t-g0"></span></div>
+          <div class="step"><div class="sicon" id="t-i1"></div><span class="slabel" id="t-l1">Navigating to meeting URL</span><span class="stag" id="t-g1"></span></div>
+          <div class="step"><div class="sicon" id="t-i2"></div><span class="slabel" id="t-l2">Looking for name field</span><span class="stag" id="t-g2"></span></div>
+          <div class="step"><div class="sicon" id="t-i3"></div><span class="slabel" id="t-l3">Capturing proof screenshot</span><span class="stag" id="t-g3"></span></div>
+        </div>
+        <div class="logbox" id="t-logbox"><div class="logline" style="color:var(--muted)">Starting test…</div></div>
+      </div>
+
+      <!-- Result -->
+      <div id="t-result" class="hidden">
+        <div class="card">
+          <div id="t-result-badge"></div>
+          <h2 style="margin-bottom:14px;font-size:15px;">📸 Live Screenshots from Bot Browser</h2>
+          <div class="shots" id="t-shots"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /view-test -->
+
+  <!-- ════════════ FULL TAB ════════════ -->
+  <div id="view-full" class="hidden">
+
+    <!-- Setup -->
+    <div id="full-setup" class="card">
+      <label class="flabel">Meeting Link</label>
+      <div class="irow">
+        <input id="f-url" type="url" placeholder="https://meet.google.com/abc-xyz-123" oninput="detect('f-url','f-pbadge')"/>
+        <span id="f-pbadge" class="pbadge hidden"></span>
+      </div>
+
+      <label class="flabel">Bot Name</label>
+      <div class="presets" id="f-presets">
+        <div class="preset on" onclick="setPreset(this,'f-name','f-prev','Note Taker Bot')">Note Taker Bot</div>
+        <div class="preset" onclick="setPreset(this,'f-name','f-prev','Meeting Assistant')">Meeting Assistant</div>
+        <div class="preset" onclick="setPreset(this,'f-name','f-prev','Scribe Bot')">Scribe Bot</div>
+        <div class="preset" onclick="customPreset('f-presets','f-name','f-prev')">✏️ Custom</div>
+      </div>
+      <div class="irow"><input id="f-name" type="text" value="Note Taker Bot" placeholder="Bot name…" oninput="updatePrev('f-name','f-prev')"/></div>
+      <div class="bprev">
+        <div class="bavatar">🤖</div>
+        <div><div class="bname" id="f-prev">Note Taker Bot</div><div class="bsub">appears in participant list <span class="lpill">● listening</span></div></div>
+      </div>
+
+      <label class="flabel" style="margin-top:16px">Max Duration</label>
+      <div class="irow">
+        <select id="f-dur"><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="90">90 minutes</option><option value="120">2 hours</option></select>
+      </div>
+
+      <button class="btn btn-primary" onclick="deployBot()">🚀 Deploy Bot to Meeting</button>
+    </div>
+
+    <!-- Active -->
+    <div id="full-active" class="hidden">
+      <div class="card">
+        <div class="chip-row">
+          <div class="botchip">
+            <div class="bcavatar">🤖</div>
+            <div><div class="bcname" id="f-chip-name">—</div><div class="bcurl" id="f-chip-url">—</div></div>
+          </div>
+          <button class="btn-sm btn-stop" onclick="stopBot()">⏹ Stop</button>
+        </div>
+        <div class="pgwrap"><div class="pgbar" id="f-pgbar" style="width:0%"></div></div>
+        <div id="f-steps">
+          <div class="step"><div class="sicon" id="f-i0"></div><span class="slabel" id="f-l0">Joining meeting as participant</span><span class="stag" id="f-g0"></span></div>
+          <div class="step"><div class="sicon" id="f-i1"></div><span class="slabel" id="f-l1">Recording meeting audio</span><span class="stag" id="f-g1"></span></div>
+          <div class="step"><div class="sicon" id="f-i2"></div><span class="slabel" id="f-l2">Transcribing with Whisper AI</span><span class="stag" id="f-g2"></span></div>
+          <div class="step"><div class="sicon" id="f-i3"></div><span class="slabel" id="f-l3">Analysing with Gemini AI</span><span class="stag" id="f-g3"></span></div>
+        </div>
+        <div class="logbox" id="f-logbox"><div class="logline" style="color:var(--muted)">Starting…</div></div>
+      </div>
+
+      <div id="f-err" class="err-box hidden"></div>
+
+      <!-- Transcript live -->
+      <div class="card hidden" id="f-tcard">
+        <div class="hrow">
+          <div><span style="width:7px;height:7px;border-radius:50%;background:#ef4444;display:inline-block;animation:pulse 1s infinite;margin-right:7px;"></span><span class="sec-label" style="color:var(--muted2)">LIVE TRANSCRIPT</span></div>
+          <span id="f-tcount" style="font-size:12px;color:var(--muted)">0 lines</span>
+        </div>
+        <div class="tbox" id="f-tbox"></div>
+      </div>
+
+      <!-- Results -->
+      <div id="f-results" class="hidden">
+        <div class="card">
+          <div class="hrow">
+            <div><h2 id="f-title" style="font-size:18px;font-weight:900;">Results</h2><p id="f-meta" style="font-size:12px;color:var(--muted2);margin-top:3px;"></p></div>
+            <button class="btn-sm btn-back" onclick="resetFull()">← New</button>
+          </div>
+        </div>
+        <div class="card sum-card"><div class="sec-label" style="color:#a5b4fc">📋 SUMMARY</div><p id="f-sum" style="font-size:14px;color:#cbd5e1;line-height:1.75;"></p></div>
+        <div class="card"><div class="sec-label" style="color:var(--muted2);margin-bottom:12px">📌 TOPICS &amp; SUBTOPICS</div><div class="tgrid" id="f-topics"></div></div>
+        <div class="twocol">
+          <div class="card"><div class="sec-label" style="color:var(--warning)">⚡ KEY DECISIONS</div><div id="f-decisions"></div></div>
+          <div class="card"><div class="sec-label" style="color:var(--success)">✅ ACTION ITEMS</div><div id="f-actions"></div></div>
+        </div>
+        <div class="card">
+          <div class="hrow" style="cursor:pointer;margin-bottom:0" onclick="togTrans()">
+            <span class="sec-label" style="color:var(--muted2);margin-bottom:0">🎙️ FULL TRANSCRIPT</span>
+            <span id="f-togtxt" style="font-size:12px;color:var(--accent)">Show ▾</span>
+          </div>
+          <div class="tbox hidden" id="f-ftrans" style="margin-top:14px;"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /view-full -->
+
+  <!-- Feature row (shown on setup screens) -->
+  <div class="feats" id="feat-row">
+    <div class="feat"><div class="feat-i">🎙️</div><div class="feat-n">Audio Only</div><div class="feat-s">No screen record</div></div>
+    <div class="feat"><div class="feat-i">👤</div><div class="feat-n">Custom Name</div><div class="feat-s">Real participant</div></div>
+    <div class="feat"><div class="feat-i">✨</div><div class="feat-n">Gemini AI</div><div class="feat-s">Free analysis</div></div>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+/* ── State ── */
+let activeTab = 'test';
+let tJobId = null, fJobId = null;
+let tPoll = null, fPoll = null;
+let tLogs = 0, fLogs = 0, fTrans = 0;
+let fTransData = [];
+
+const PLATFORMS = {
+  'meet.google.com':     '🟢 Google Meet',
+  'zoom.us':             '🔵 Zoom',
+  'teams.microsoft.com': '🟣 Microsoft Teams',
+  'webex.com':           '🟠 Cisco Webex',
+};
+
+const AVCOLORS = ['#3b4fa8','#7c3aed','#0e7490','#065f46','#7e1d1d','#4a1d96'];
+
+/* ── Tabs ── */
+function switchTab(t) {
+  activeTab = t;
+  document.getElementById('tab-test').classList.toggle('active', t==='test');
+  document.getElementById('tab-full').classList.toggle('active', t==='full');
+  document.getElementById('view-test').classList.toggle('hidden', t!=='test');
+  document.getElementById('view-full').classList.toggle('hidden', t!=='full');
+}
+
+/* ── Platform detect ── */
+function detect(inputId, badgeId) {
+  const url = document.getElementById(inputId).value;
+  const badge = document.getElementById(badgeId);
+  for (const [host, label] of Object.entries(PLATFORMS)) {
+    if (url.includes(host)) { badge.textContent=label; badge.classList.remove('hidden'); return; }
+  }
+  badge.classList.add('hidden');
+}
+
+/* ── Presets ── */
+function setPreset(el, inputId, prevId, name) {
+  el.closest('.presets').querySelectorAll('.preset').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById(inputId).value = name;
+  updatePrev(inputId, prevId);
+}
+function customPreset(gridId, inputId, prevId) {
+  document.getElementById(gridId).querySelectorAll('.preset').forEach(b=>b.classList.remove('on'));
+  const inp = document.getElementById(inputId);
+  inp.value = ''; inp.focus();
+  updatePrev(inputId, prevId);
+}
+function updatePrev(inputId, prevId) {
+  document.getElementById(prevId).textContent = document.getElementById(inputId).value || 'Bot Name';
+}
+
+/* ════════════════════════════════════════════
+   TEST JOIN
+════════════════════════════════════════════ */
+async function runTest() {
+  const url  = document.getElementById('t-url').value.trim();
+  const name = document.getElementById('t-name').value.trim();
+  if (!url)  { alert('Enter a meeting link'); return; }
+  if (!name) { alert('Enter a bot name'); return; }
+
+  document.getElementById('test-setup').classList.add('hidden');
+  document.getElementById('test-active').classList.remove('hidden');
+  document.getElementById('t-result').classList.add('hidden');
+  document.getElementById('feat-row').classList.add('hidden');
+  document.getElementById('t-chip-name').textContent = `"${name}"`;
+  document.getElementById('t-chip-url').textContent  = url;
+
+  resetSteps('t', 4);
+  tLogs = 0;
+
+  try {
+    const res  = await fetch('/api/test-join', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ meeting_url: url, bot_name: name })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    tJobId = data.job_id;
+    tPoll  = setInterval(pollTest, 2000);
+  } catch(e) {
+    showTestResult('failed', `Failed to start: ${e.message}`, []);
+  }
+}
+
+async function pollTest() {
+  if (!tJobId) return;
+  try {
+    const res = await fetch(`/api/status/${tJobId}`);
+    const job = await res.json();
+
+    document.getElementById('t-pgbar').style.width = (job.progress||0) + '%';
+    appendLogs('t-logbox', job.logs||[], tLogs, n=>tLogs=n);
+
+    const s = job.status;
+    if      (s==='testing')      { markStep('t',0,'active'); }
+    else if (s==='test_success') { [0,1,2,3].forEach(i=>markStep('t',i,'done')); clearInterval(tPoll); showTestResult('success','✅ Bot CAN join this meeting!', job.screenshots||[]); }
+    else if (s==='test_partial') { [0,1,2].forEach(i=>markStep('t',i,'done')); markStep('t',3,'done'); clearInterval(tPoll); showTestResult('partial','⚠️ Page loaded but name field not found — try a direct join link.', job.screenshots||[]); }
+    else if (s==='test_failed')  { clearInterval(tPoll); showTestResult('failed', `❌ ${job.step}`, job.screenshots||[]); }
+    else if (s==='error')        { clearInterval(tPoll); showTestResult('failed', `❌ Error: ${job.error}`, []); }
+
+    // step progression by progress
+    const p = job.progress||0;
+    if(p>=10) markStep('t',0,'active');
+    if(p>=30) { markStep('t',0,'done'); markStep('t',1,'active'); }
+    if(p>=50) { markStep('t',1,'done'); markStep('t',2,'active'); }
+    if(p>=65) { markStep('t',2,'done'); markStep('t',3,'active'); }
+
+  } catch(e) { console.error(e); }
+}
+
+function showTestResult(type, msg, shots) {
+  const div = document.getElementById('t-result');
+  div.classList.remove('hidden');
+
+  const badge = document.getElementById('t-result-badge');
+  const icons = { success:'✅', partial:'⚠️', failed:'❌' };
+  badge.className = `result-badge ${type}`;
+  badge.innerHTML = `<span style="font-size:20px">${icons[type]}</span> ${esc(msg)}`;
+
+  const shotsEl = document.getElementById('t-shots');
+  shotsEl.innerHTML = '';
+  const labels = ['Page Loaded', 'After Name Entry'];
+  shots.forEach((b64, i) => {
+    shotsEl.innerHTML += `
+      <div class="shot-wrap">
+        <img src="data:image/jpeg;base64,${b64}" alt="Screenshot ${i+1}"/>
+        <div class="shot-label">Screenshot ${i+1} — ${labels[i]||'Bot View'}</div>
+      </div>`;
+  });
+  if (!shots.length) {
+    shotsEl.innerHTML = '<p style="color:var(--muted);font-size:13px;grid-column:1/-1">No screenshots captured</p>';
+  }
+}
+
+function resetTest() {
+  clearInterval(tPoll); tJobId = null; tLogs = 0;
+  document.getElementById('test-setup').classList.remove('hidden');
+  document.getElementById('test-active').classList.add('hidden');
+  document.getElementById('feat-row').classList.remove('hidden');
+}
+
+/* ════════════════════════════════════════════
+   FULL DEPLOY
+════════════════════════════════════════════ */
+async function deployBot() {
+  const url  = document.getElementById('f-url').value.trim();
+  const name = document.getElementById('f-name').value.trim();
+  const dur  = document.getElementById('f-dur').value;
+  if (!url)  { alert('Enter a meeting link'); return; }
+  if (!name) { alert('Enter a bot name'); return; }
+
+  document.getElementById('full-setup').classList.add('hidden');
+  document.getElementById('full-active').classList.remove('hidden');
+  document.getElementById('feat-row').classList.add('hidden');
+  document.getElementById('f-chip-name').textContent = `"${name}"`;
+  document.getElementById('f-chip-url').textContent  = url;
+  document.getElementById('f-results').classList.add('hidden');
+  document.getElementById('f-tcard').classList.add('hidden');
+  document.getElementById('f-err').classList.add('hidden');
+
+  resetSteps('f', 4);
+  fLogs = 0; fTrans = 0; fTransData = [];
+
+  try {
+    const res  = await fetch('/api/join', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ meeting_url: url, bot_name: name, duration: dur })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    fJobId = data.job_id;
+    fPoll  = setInterval(pollFull, 2000);
+  } catch(e) {
+    document.getElementById('f-err').textContent = `❌ ${e.message}`;
+    document.getElementById('f-err').classList.remove('hidden');
+  }
+}
+
+async function pollFull() {
+  if (!fJobId) return;
+  try {
+    const res = await fetch(`/api/status/${fJobId}`);
+    const job = await res.json();
+
+    document.getElementById('f-pgbar').style.width = (job.progress||0)+'%';
+    appendLogs('f-logbox', job.logs||[], fLogs, n=>fLogs=n);
+    appendTranscript(job.transcript||[]);
+
+    const STATUS_STEPS = {
+      joining:      [0],
+      transcribing: [0,1,2],
+      analyzing:    [0,1,2,3],
+      done:         [0,1,2,3],
+    };
+    const done = STATUS_STEPS[job.status] || [];
+    [0,1,2,3].forEach(i => {
+      const isLast  = i === done[done.length-1];
+      const isDone  = done.includes(i) && (!isLast || job.status==='done');
+      const isActive= isLast && job.status!=='done';
+      markStep('f', i, isDone?'done': isActive?'active': '');
+    });
+
+    if (job.status==='done')  { clearInterval(fPoll); showResults(job); }
+    if (job.status==='error') { clearInterval(fPoll); document.getElementById('f-err').textContent=`❌ ${job.error}`; document.getElementById('f-err').classList.remove('hidden'); }
+  } catch(e) { console.error(e); }
+}
+
+function appendTranscript(segs) {
+  if (segs.length <= fTrans) return;
+  const card = document.getElementById('f-tcard');
+  const box  = document.getElementById('f-tbox');
+  card.classList.remove('hidden');
+  for (let i=fTrans; i<segs.length; i++) {
+    const s = segs[i];
+    const h = [...s.speaker].reduce((a,c)=>a*31+c.charCodeAt(0),0);
+    const el = document.createElement('div');
+    el.className = 'tline';
+    el.innerHTML = `
+      <div class="tavatar" style="background:${AVCOLORS[Math.abs(h)%AVCOLORS.length]}">${s.speaker[0]}</div>
+      <div>
+        <div><span class="tname">${esc(s.speaker)}</span><span class="ttime">${esc(s.time)}</span></div>
+        <div class="ttext">${esc(s.text)}</div>
+      </div>`;
+    box.appendChild(el);
+  }
+  fTrans = segs.length;
+  fTransData = segs;
+  box.scrollTop = box.scrollHeight;
+  document.getElementById('f-tcount').textContent = segs.length + ' lines';
+}
+
+function showResults(job) {
+  const a = job.analysis; if (!a) return;
+  document.getElementById('f-results').classList.remove('hidden');
+  document.getElementById('f-title').textContent = a.meeting_title||'Meeting Results';
+  document.getElementById('f-meta').textContent  = `${document.getElementById('f-chip-name').textContent} · ${document.getElementById('f-chip-url').textContent}`;
+  document.getElementById('f-sum').textContent   = a.summary||'—';
+
+  const tg = document.getElementById('f-topics');
+  tg.innerHTML = (a.topics||[]).map(t=>`
+    <div class="tcard">
+      <div class="tname2">${esc(t.topic)}</div>
+      ${(t.subtopics||[]).map(s=>`<div class="sub">${esc(s)}</div>`).join('')}
+    </div>`).join('');
+
+  document.getElementById('f-decisions').innerHTML =
+    (a.key_decisions||[]).map(d=>`<div class="ditem">${esc(d)}</div>`).join('') ||
+    '<p style="color:var(--muted);font-size:13px">None recorded</p>';
+
+  document.getElementById('f-actions').innerHTML =
+    (a.action_items||[]).map(item=>`
+      <div class="acard">
+        <div class="atask">${esc(item.task)}</div>
+        <div class="ameta">👤 ${esc(item.owner)}${item.deadline?' · '+esc(item.deadline):''}</div>
+      </div>`).join('') ||
+    '<p style="color:var(--muted);font-size:13px">None recorded</p>';
+
+  document.getElementById('f-ftrans').innerHTML =
+    fTransData.map(s=>{
+      const h=[...s.speaker].reduce((a,c)=>a*31+c.charCodeAt(0),0);
+      return `<div class="tline">
+        <div class="tavatar" style="background:${AVCOLORS[Math.abs(h)%AVCOLORS.length]}">${s.speaker[0]}</div>
+        <div><div><span class="tname">${esc(s.speaker)}</span><span class="ttime">${esc(s.time)}</span></div><div class="ttext">${esc(s.text)}</div></div>
+      </div>`;
+    }).join('');
+}
+
+async function stopBot() {
+  if (!fJobId) return;
+  await fetch(`/api/stop/${fJobId}`, {method:'POST'});
+}
+
+function resetFull() {
+  clearInterval(fPoll); fJobId=null; fLogs=0; fTrans=0; fTransData=[];
+  document.getElementById('full-setup').classList.remove('hidden');
+  document.getElementById('full-active').classList.add('hidden');
+  document.getElementById('feat-row').classList.remove('hidden');
+}
+
+function togTrans() {
+  const b=document.getElementById('f-ftrans'), t=document.getElementById('f-togtxt');
+  b.classList.toggle('hidden');
+  t.textContent = b.classList.contains('hidden') ? 'Show ▾' : 'Hide ▴';
+}
+
+/* ── Shared helpers ── */
+function appendLogs(boxId, logs, count, setCount) {
+  if (logs.length<=count) return;
+  const box = document.getElementById(boxId);
+  for (let i=count; i<logs.length; i++) {
+    const l = document.createElement('div');
+    l.className = 'logline' + (i===logs.length-1?' new':'');
+    l.innerHTML = `<span class="logtime">${logs[i].time}</span>${esc(logs[i].message)}`;
+    box.appendChild(l);
+  }
+  setCount(logs.length);
+  box.scrollTop = box.scrollHeight;
+}
+
+function markStep(prefix, idx, state) {
+  const icon  = document.getElementById(`${prefix}-i${idx}`);
+  const label = document.getElementById(`${prefix}-l${idx}`);
+  const tag   = document.getElementById(`${prefix}-g${idx}`);
+  if (!icon) return;
+  icon.className  = 'sicon' + (state?' '+state:'');
+  label.className = 'slabel' + (state?' '+state:'');
+  tag.className   = 'stag' + (state?' '+state:'');
+  icon.textContent  = state==='done'?'✓': state==='active'?'⟳':'';
+  tag.textContent   = state==='done'?'done': state==='active'?'in progress':'';
+}
+
+function resetSteps(prefix, count) {
+  for (let i=0;i<count;i++) markStep(prefix, i, '');
+  const box = document.getElementById(`${prefix}-logbox`);
+  if (box) { box.innerHTML='<div class="logline" style="color:var(--muted)">Starting…</div>'; }
+  const pg = document.getElementById(`${prefix}-pgbar`);
+  if (pg) pg.style.width='0%';
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
